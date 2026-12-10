@@ -16,3 +16,10 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Local monitoring data: keep runtime readings out of Git by default
+data/
+logs/
+*.db
+*.sqlite3
+*.log
