@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SystemLens · Local dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+  <script defer src="{{ url_for('static', filename='dashboard.js') }}"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="SystemLens dashboard">
+        <span class="brand-mark" aria-hidden="true">◉</span>
+        <span>System<span class="brand-light">Lens</span></span>
+      </a>
+      <div class="privacy-pill"><span class="live-dot"></span> LOCAL ONLY</div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <p class="eyebrow">SYSTEM OVERVIEW</p>
+        <h1>Your machine, at a glance.</h1>
+        <p class="subhead"><span id="hostname">Connecting to local monitor…</span><span class="separator">/</span><span id="operating-system">Waiting for first sample</span></p>
+      </div>
+      <div class="uptime-box">
+        <span class="label">UPTIME</span>
+        <strong id="uptime">—</strong>
+      </div>
+    </section>
+
+    <section class="metric-grid" aria-label="Current system metrics">
+      <article class="metric-card accent-mint">
+        <div class="card-heading"><span class="metric-icon">◌</span><span class="label">PROCESSOR</span></div>
+        <div class="metric-value"><strong id="cpu-value">—</strong><span>%</span></div>
+        <div class="progress-track"><div id="cpu-bar" class="progress-fill"></div></div>
+        <p id="cpu-detail" class="card-detail">Waiting for sample</p>
+      </article>
+      <article class="metric-card accent-blue">
+        <div class="card-heading"><span class="metric-icon">▤</span><span class="label">MEMORY</span></div>
+        <div class="metric-value"><strong id="memory-value">—</strong><span>%</span></div>
+        <div class="progress-track"><div id="memory-bar" class="progress-fill"></div></div>
+        <p id="memory-detail" class="card-detail">Waiting for sample</p>
+      </article>
+      <article class="metric-card accent-amber">
+        <div class="card-heading"><span class="metric-icon">▱</span><span class="label">ROOT DISK</span></div>
+        <div class="metric-value"><strong id="disk-value">—</strong><span>%</span></div>
+        <div class="progress-track"><div id="disk-bar" class="progress-fill"></div></div>
+        <p id="disk-detail" class="card-detail">Waiting for sample</p>
+      </article>
+    </section>
+
+    <section class="panel history-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">LOCAL HISTORY</p>
+          <h2>Resource trends</h2>
+        </div>
+        <label class="range-select">Window
+          <select id="history-window" aria-label="History time window">
+            <option value="1">1 hour</option>
+            <option value="6">6 hours</option>
+            <option value="24" selected>24 hours</option>
+            <option value="168">7 days</option>
+          </select>
+        </label>
+      </div>
+      <div class="chart-legend">
+        <span><i class="legend-dot mint"></i>CPU</span>
+        <span><i class="legend-dot blue"></i>Memory</span>
+        <span><i class="legend-dot amber"></i>Disk</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="history-chart" aria-label="CPU, memory, and disk usage over time"></canvas>
+        <p id="chart-empty" class="empty-state">History builds as SystemLens collects local samples.</p>
+      </div>
+      <div class="chart-foot"><span id="sample-count">No saved samples yet</span><span>Older than 7 days is pruned automatically</span></div>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel network-panel">
+        <div class="panel-heading compact-heading">
+          <div><p class="eyebrow">TRAFFIC</p><h2>Network throughput</h2></div>
+          <span class="small-note">OS byte counters</span>
+        </div>
+        <div class="traffic-grid">
+          <div class="traffic-item"><span class="traffic-arrow down">↓</span><div><span class="label">RECEIVING</span><strong id="network-down">—</strong></div></div>
+          <div class="traffic-item"><span class="traffic-arrow up">↑</span><div><span class="label">SENDING</span><strong id="network-up">—</strong></div></div>
+        </div>
+        <div class="io-row"><span>Disk read <strong id="disk-read">—</strong></span><span>Disk write <strong id="disk-write">—</strong></span></div>
+      </article>
+
+      <article class="panel process-panel">
+        <div class="panel-heading compact-heading">
+          <div><p class="eyebrow">LIVE SNAPSHOT</p><h2>Top processes</h2></div>
+          <span class="small-note">by CPU</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>PROCESS</th><th>CPU</th><th>MEM</th></tr></thead>
+            <tbody id="process-list"><tr><td colspan="3" class="muted-cell">Waiting for local sample…</td></tr></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <footer><span>SystemLens</span><span>Metrics stay on this device · History stored locally</span></footer>
+    <p id="status-message" class="status-message" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>

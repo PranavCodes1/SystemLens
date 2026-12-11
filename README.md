@@ -1,6 +1,6 @@
 # SystemLens
 
-SystemLens is a local-first system observability and diagnostics tool, starting with Linux. Its first milestone is a terminal view of live CPU, memory, disk, network, and process activity.
+SystemLens is a local-first system observability and diagnostics tool, starting with Linux. Its terminal view covers CPU, memory, disk, network, and process activity.
 
 ## Getting started
 
@@ -12,7 +12,7 @@ source .venv/bin/activate
 python -m pip install -e .
 ```
 
-Show one snapshot:
+Show and save one snapshot:
 
 ```bash
 systemlens --once
@@ -24,11 +24,26 @@ Start the live view (updates every two seconds by default):
 systemlens
 ```
 
-Set a different refresh interval in seconds:
+Show an aggregate summary for the last 24 hours:
 
 ```bash
+systemlens history
+```
+
+Choose a different history window or refresh interval:
+
+```bash
+systemlens history --hours 6
 systemlens --interval 1
 ```
+
+Start the local dashboard:
+
+```bash
+systemlens dashboard
+```
+
+Open `http://127.0.0.1:8765` on this computer. Press `Ctrl+C` in the terminal to stop it. The dashboard reads the same local history database and refreshes live metrics from the local collector.
 
 Press `Ctrl+C` to stop the live view.
 
@@ -37,15 +52,17 @@ Press `Ctrl+C` to stop the live view.
 ```text
 src/systemlens/
 ├── collectors/       One collector per system metric
+├── storage/          Local SQLite history store
+├── templates/        Dashboard HTML
+├── static/           Dashboard CSS and JavaScript
+├── dashboard.py      Loopback-only Flask dashboard
 ├── cli.py            Terminal display and command-line options
 └── __init__.py       Package metadata
 pyproject.toml        Project and dependency configuration
 ```
 
-System metrics are collected locally on the machine where SystemLens runs.
-
 ## Privacy and data handling
 
-SystemLens reads metrics from the local operating system and displays them in the terminal. The current application does not send metrics over the network, inspect network packet contents, or save readings to a database or log file. Network throughput is calculated from byte counters reported by the operating system.
+SystemLens collects metrics locally and displays them in the terminal. The monitor stores aggregate CPU, memory, swap, disk capacity and I/O, and network throughput samples in a SQLite database at `~/.local/share/systemlens/history.sqlite3`. The database and containing directory are restricted to the current user. Samples older than seven days are pruned when the monitor records data (on its first sample and about every 100 samples). Process names and process identifiers are displayed live but are not saved in history.
 
-The public GitHub repository contains project source code, not live device readings. Local `data/` and `logs/` folders and common database and log files are ignored by Git as a safeguard. Do not commit or push any file that contains device readings. Installing dependencies contacts the Python package index, but the SystemLens monitor does not send monitoring data there.
+The application does not send monitoring data to external services, inspect network packet contents, or upload readings to GitHub. The dashboard is served only on `127.0.0.1`, so other computers on the network cannot connect to it. It uses bundled HTML, CSS, and JavaScript with no remote assets or APIs. The history database is outside the Git repository, so it is not included when project source is committed or pushed. Installing dependencies contacts the Python package index, but monitoring data is not sent there.

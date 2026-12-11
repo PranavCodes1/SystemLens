@@ -5,6 +5,7 @@ import sys
 import time
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
+from systemlens.storage import HistoryStore, HistorySummary
 
 
 def _format_bytes(value: float) -> str:
@@ -67,9 +68,28 @@ def _render(snapshot: SystemSnapshot) -> str:
     return "\n".join(lines)
 
 
+def _render_history(summary: HistorySummary | None, hours: float) -> str:
+    """Render the local history summary."""
+    if summary is None:
+        return f"No samples are stored for the last {hours:g} hours."
+    return "\n".join(
+        [
+            f"SystemLens history — last {hours:g} hours",
+            f"Samples: {summary.sample_count}",
+            f"First sample: {summary.first_sample}",
+            f"Last sample:  {summary.last_sample}",
+            "",
+            "Metric       Average    Maximum",
+            f"CPU          {summary.average_cpu_percent:6.1f}%    {summary.max_cpu_percent:6.1f}%",
+            f"Memory       {summary.average_memory_percent:6.1f}%    {summary.max_memory_percent:6.1f}%",
+            f"Disk         {summary.average_disk_percent:6.1f}%    {summary.max_disk_percent:6.1f}%",
+        ]
+    )
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="View live CPU, memory, disk, network, and process metrics."
+        description="View local CPU, memory, disk, network, and process metrics."
     )
     parser.add_argument(
         "--interval",
@@ -80,27 +100,64 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--once",
         action="store_true",
-        help="print one snapshot and exit",
+        help="print and save one snapshot, then exit",
+    )
+    subparsers = parser.add_subparsers(dest="command")
+    history_parser = subparsers.add_parser(
+        "history",
+        help="summarize locally stored metrics",
+    )
+    history_parser.add_argument(
+        "--hours",
+        type=float,
+        default=24.0,
+        help="look back this many hours (default: 24)",
+    )
+    dashboard_parser = subparsers.add_parser(
+        "dashboard",
+        help="run the private, local web dashboard",
+    )
+    dashboard_parser.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        help="local port for the dashboard (default: 8765)",
     )
     args = parser.parse_args(argv)
     if args.interval <= 0:
         parser.error("--interval must be greater than zero")
+    if args.command == "history" and args.hours <= 0:
+        parser.error("--hours must be greater than zero")
+    if args.command == "dashboard" and not 1024 <= args.port <= 65535:
+        parser.error("--port must be between 1024 and 65535")
     return args
 
 
 def main() -> None:
-    """Run the SystemLens terminal monitor."""
+    """Run the SystemLens monitor or local history summary."""
     args = _parse_args()
-    collector = SystemCollector()
-    try:
-        while True:
-            if not args.once:
-                time.sleep(args.interval)
-            snapshot = collector.collect()
-            if sys.stdout.isatty() and not args.once:
-                print("\033[2J\033[H", end="")
-            print(_render(snapshot), flush=True)
-            if args.once:
-                break
-    except KeyboardInterrupt:
-        print("\nSystemLens stopped.")
+    if args.command == "dashboard":
+        from systemlens.dashboard import run_dashboard
+
+        run_dashboard(port=args.port, interval=args.interval)
+        return
+    if args.command == "history":
+        with HistoryStore() as history:
+            print(_render_history(history.summary(args.hours), args.hours))
+        return
+
+    with HistoryStore() as history:
+        collector = SystemCollector()
+        try:
+            while True:
+                if not args.once:
+                    time.sleep(args.interval)
+                snapshot = collector.collect()
+                history.record(snapshot)
+                if sys.stdout.isatty() and not args.once:
+                    print("\033[2J\033[H", end="")
+                print(_render(snapshot), flush=True)
+                if args.once:
+                    break
+        except KeyboardInterrupt:
+            print("\nSystemLens stopped.")
