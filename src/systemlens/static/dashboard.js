@@ -58,6 +58,23 @@ function renderProcesses(processes) {
   }
 }
 
+function renderAlerts(alerts) {
+  const panel = byId("alerts-panel");
+  const list = byId("alert-list");
+  list.replaceChildren();
+  panel.hidden = !alerts || alerts.length === 0;
+  byId("warning-count").textContent = String(alerts ? alerts.length : 0);
+  for (const alert of alerts || []) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    const detail = document.createElement("span");
+    title.textContent = alert.title;
+    detail.textContent = `${Number(alert.value_percent).toFixed(1)}% now · limit ${Number(alert.threshold_percent).toFixed(0)}% · sustained about ${Number(alert.duration_seconds).toFixed(0)}s`;
+    item.append(title, detail);
+    list.appendChild(item);
+  }
+}
+
 function drawHistory(samples) {
   latestHistory = samples || [];
   const bounds = chartCanvas.getBoundingClientRect();
@@ -125,6 +142,7 @@ async function refreshCurrent() {
   byId("disk-read").textContent = `${formatBytes(current.disk.read_bytes_per_second)}/s`;
   byId("disk-write").textContent = `${formatBytes(current.disk.write_bytes_per_second)}/s`;
   renderProcesses(current.processes);
+  renderAlerts(current.alerts);
   byId("status-message").textContent = "";
 }
 

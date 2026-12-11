@@ -49,6 +49,13 @@ h1 { margin: 0; font-size: clamp(27px, 4vw, 39px); font-weight: 620; letter-spac
 .progress-fill { width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .45s ease; }
 .card-detail { margin: 10px 0 0; color: #9cabb2; font-size: 12px; }
 .panel { padding: 21px; }
+.alerts-panel { margin: 0 0 15px; border-color: #705137; background: linear-gradient(145deg, #2b2118, #171b1c); }
+.warning-count { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: rgba(242,190,104,.16); color: var(--amber); font-size: 12px; font-weight: 750; }
+.alert-list { display: grid; gap: 9px; margin: 16px 0 0; padding: 0; list-style: none; }
+.alert-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid rgba(242,190,104,.18); border-radius: 9px; background: rgba(11,17,23,.45); }
+.alert-list strong { color: #f3d6a8; font-size: 12px; font-weight: 650; }
+.alert-list span, .alert-footnote { color: #a99a83; font-size: 10px; }
+.alert-footnote { margin: 12px 0 0; }
 .history-panel { margin-top: 15px; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .panel-heading h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.35px; }

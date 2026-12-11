@@ -45,6 +45,8 @@ systemlens dashboard
 
 Open `http://127.0.0.1:8765` on this computer. Press `Ctrl+C` in the terminal to stop it. The dashboard reads the same local history database and refreshes live metrics from the local collector.
 
+SystemLens also shows temporary diagnostic warnings after three consecutive samples exceed a default threshold: CPU 85%, memory 90%, swap 80%, or root disk 90%. Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database.
+
 Press `Ctrl+C` to stop the live view.
 
 ## Project layout

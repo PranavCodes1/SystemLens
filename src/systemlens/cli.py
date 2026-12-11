@@ -5,6 +5,7 @@ import sys
 import time
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
+from systemlens.diagnostics import Alert, AlertEngine
 from systemlens.storage import HistoryStore, HistorySummary
 
 
@@ -28,7 +29,7 @@ def _format_duration(seconds: float) -> str:
     return f"{hours}h {minutes}m"
 
 
-def _render(snapshot: SystemSnapshot) -> str:
+def _render(snapshot: SystemSnapshot, alerts: list[Alert] | None = None) -> str:
     """Render a snapshot as a readable terminal report."""
     cpu = snapshot.cpu
     memory = snapshot.memory
@@ -65,6 +66,14 @@ def _render(snapshot: SystemSnapshot) -> str:
             )
     else:
         lines.append("  No process information available.")
+    if alerts:
+        lines.extend(["", "ACTIVE LOCAL WARNINGS"])
+        for alert in alerts:
+            lines.append(
+                f"  ! {alert.title}: {alert.value_percent:.1f}% "
+                f"(threshold {alert.threshold_percent:.1f}%, "
+                f"sustained for about {alert.duration_seconds:.0f}s)"
+            )
     return "\n".join(lines)
 
 
@@ -148,15 +157,17 @@ def main() -> None:
 
     with HistoryStore() as history:
         collector = SystemCollector()
+        diagnostics = AlertEngine(interval=args.interval)
         try:
             while True:
                 if not args.once:
                     time.sleep(args.interval)
                 snapshot = collector.collect()
                 history.record(snapshot)
+                alerts = diagnostics.evaluate(snapshot)
                 if sys.stdout.isatty() and not args.once:
                     print("\033[2J\033[H", end="")
-                print(_render(snapshot), flush=True)
+                print(_render(snapshot, alerts), flush=True)
                 if args.once:
                     break
         except KeyboardInterrupt:

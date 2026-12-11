@@ -30,6 +30,15 @@
       </div>
     </section>
 
+    <section id="alerts-panel" class="panel alerts-panel" aria-live="polite" hidden>
+      <div class="panel-heading compact-heading">
+        <div><p class="eyebrow">LOCAL DIAGNOSTICS</p><h2>Active warnings</h2></div>
+        <span class="warning-count" id="warning-count">0</span>
+      </div>
+      <ul id="alert-list" class="alert-list"></ul>
+      <p class="alert-footnote">Warnings appear after three consecutive samples above a threshold. They clear when readings return below it and are not saved.</p>
+    </section>
+
     <section class="metric-grid" aria-label="Current system metrics">
       <article class="metric-card accent-mint">
         <div class="card-heading"><span class="metric-icon">◌</span><span class="label">PROCESSOR</span></div>

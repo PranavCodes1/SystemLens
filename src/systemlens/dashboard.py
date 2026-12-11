@@ -8,6 +8,7 @@ from typing import Any
 from flask import Flask, abort, jsonify, render_template, request
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
+from systemlens.diagnostics import Alert, AlertEngine
 from systemlens.storage import HistoryStore
 
 
@@ -19,6 +20,7 @@ class DashboardMonitor:
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self._latest: SystemSnapshot | None = None
+        self._alerts: list[Alert] = []
         self._thread = threading.Thread(
             target=self._collect_loop,
             name="systemlens-local-monitor",
@@ -34,19 +36,22 @@ class DashboardMonitor:
         self._stop_event.set()
         self._thread.join(timeout=self.interval + 1)
 
-    def latest(self) -> SystemSnapshot | None:
-        """Return the most recently collected snapshot."""
+    def current_state(self) -> tuple[SystemSnapshot | None, list[Alert]]:
+        """Return the latest snapshot and its transient active alerts."""
         with self._lock:
-            return self._latest
+            return self._latest, list(self._alerts)
 
     def _collect_loop(self) -> None:
         collector = SystemCollector()
+        diagnostics = AlertEngine(interval=self.interval)
         with HistoryStore() as history:
             while not self._stop_event.wait(self.interval):
                 snapshot = collector.collect()
                 history.record(snapshot)
+                alerts = diagnostics.evaluate(snapshot)
                 with self._lock:
                     self._latest = snapshot
+                    self._alerts = alerts
 
 
 def create_app(monitor: DashboardMonitor) -> Flask:
@@ -73,7 +78,7 @@ def create_app(monitor: DashboardMonitor) -> Flask:
 
     @app.get("/api/current")
     def current_metrics() -> Any:
-        snapshot = monitor.latest()
+        snapshot, alerts = monitor.current_state()
         if snapshot is None:
             return jsonify({"error": "Collecting the first local sample."}), 503
         return jsonify(
@@ -86,6 +91,7 @@ def create_app(monitor: DashboardMonitor) -> Flask:
                 "disk": asdict(snapshot.disk),
                 "network": asdict(snapshot.network),
                 "processes": [asdict(process) for process in snapshot.processes],
+                "alerts": [asdict(alert) for alert in alerts],
             }
         )
 
