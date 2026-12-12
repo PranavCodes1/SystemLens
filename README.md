@@ -37,6 +37,12 @@ systemlens history --hours 6
 systemlens --interval 1
 ```
 
+Compare the latest five minutes with the preceding 25 minutes of local history:
+
+```bash
+systemlens diagnose
+```
+
 Start the local dashboard:
 
 ```bash
@@ -45,7 +51,7 @@ systemlens dashboard
 
 Open `http://127.0.0.1:8765` on this computer. Press `Ctrl+C` in the terminal to stop it. The dashboard reads the same local history database and refreshes live metrics from the local collector.
 
-SystemLens also shows temporary diagnostic warnings after three consecutive samples exceed a default threshold: CPU 85%, memory 90%, swap 80%, or root disk 90%. Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database.
+SystemLens also shows temporary diagnostic warnings after three consecutive samples exceed a default threshold: CPU 85%, memory 90%, swap 80%, or root disk 90%. Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database. The diagnostics view compares recent aggregate metrics with the local baseline and reports the measurements behind each observation; it does not claim that correlation proves a cause. Diagnostic findings are computed when requested and are not saved.
 
 Press `Ctrl+C` to stop the live view.
 

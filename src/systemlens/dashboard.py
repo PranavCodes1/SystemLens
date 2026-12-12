@@ -8,7 +8,7 @@ from typing import Any
 from flask import Flask, abort, jsonify, render_template, request
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
-from systemlens.diagnostics import Alert, AlertEngine
+from systemlens.diagnostics import Alert, AlertEngine, analyze_samples
 from systemlens.storage import HistoryStore
 
 
@@ -115,6 +115,12 @@ def create_app(monitor: DashboardMonitor) -> Flask:
                 "samples": samples,
             }
         )
+
+    @app.get("/api/diagnostics")
+    def recent_diagnostics() -> Any:
+        with HistoryStore() as history:
+            samples = history.recent_samples(hours=1, limit=60)
+        return jsonify(asdict(analyze_samples(samples)))
 
     return app
 

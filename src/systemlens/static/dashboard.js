@@ -75,6 +75,21 @@ function renderAlerts(alerts) {
   }
 }
 
+function renderDiagnostics(report) {
+  byId("diagnostic-summary").textContent = report.summary;
+  const list = byId("diagnostic-findings");
+  list.replaceChildren();
+  for (const finding of report.findings || []) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    const evidence = document.createElement("span");
+    title.textContent = finding.title;
+    evidence.textContent = finding.evidence;
+    item.append(title, evidence);
+    list.appendChild(item);
+  }
+}
+
 function drawHistory(samples) {
   latestHistory = samples || [];
   const bounds = chartCanvas.getBoundingClientRect();
@@ -152,9 +167,14 @@ async function refreshHistory() {
   drawHistory(history.samples);
 }
 
+async function refreshDiagnostics() {
+  const report = await getJson("/api/diagnostics");
+  renderDiagnostics(report);
+}
+
 async function refreshDashboard() {
   try {
-    await Promise.all([refreshCurrent(), refreshHistory()]);
+    await Promise.all([refreshCurrent(), refreshHistory(), refreshDiagnostics()]);
   } catch (error) {
     byId("status-message").textContent = `${error.message}. Retrying locally…`;
   }
@@ -165,3 +185,4 @@ window.addEventListener("resize", () => drawHistory(latestHistory));
 refreshDashboard();
 window.setInterval(refreshCurrent, 2000);
 window.setInterval(refreshHistory, 15000);
+window.setInterval(refreshDiagnostics, 30000);

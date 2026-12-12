@@ -5,7 +5,12 @@ import sys
 import time
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
-from systemlens.diagnostics import Alert, AlertEngine
+from systemlens.diagnostics import (
+    Alert,
+    AlertEngine,
+    DiagnosticReport,
+    analyze_samples,
+)
 from systemlens.storage import HistoryStore, HistorySummary
 
 
@@ -96,6 +101,22 @@ def _render_history(summary: HistorySummary | None, hours: float) -> str:
     )
 
 
+def _render_diagnostics(report: DiagnosticReport) -> str:
+    """Render evidence-based observations from local history."""
+    lines = ["SystemLens diagnostics", report.summary]
+    if not report.ready:
+        return "\n".join(lines)
+    lines.extend(
+        [
+            f"Compared {report.recent_samples} recent minute averages with "
+            f"{report.baseline_samples} baseline minute averages.",
+        ]
+    )
+    for finding in report.findings:
+        lines.extend(["", f"{finding.title}", f"  {finding.evidence}"])
+    return "\n".join(lines)
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="View local CPU, memory, disk, network, and process metrics."
@@ -121,6 +142,10 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=float,
         default=24.0,
         help="look back this many hours (default: 24)",
+    )
+    subparsers.add_parser(
+        "diagnose",
+        help="compare recent trends with the local baseline",
     )
     dashboard_parser = subparsers.add_parser(
         "dashboard",
@@ -153,6 +178,11 @@ def main() -> None:
     if args.command == "history":
         with HistoryStore() as history:
             print(_render_history(history.summary(args.hours), args.hours))
+        return
+    if args.command == "diagnose":
+        with HistoryStore() as history:
+            samples = history.recent_samples(hours=1, limit=60)
+        print(_render_diagnostics(analyze_samples(samples)))
         return
 
     with HistoryStore() as history:

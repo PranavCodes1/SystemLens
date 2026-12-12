@@ -50,6 +50,12 @@ h1 { margin: 0; font-size: clamp(27px, 4vw, 39px); font-weight: 620; letter-spac
 .card-detail { margin: 10px 0 0; color: #9cabb2; font-size: 12px; }
 .panel { padding: 21px; }
 .alerts-panel { margin: 0 0 15px; border-color: #705137; background: linear-gradient(145deg, #2b2118, #171b1c); }
+.diagnostics-panel { margin-bottom: 15px; }
+.diagnostic-summary { margin: 15px 0 0; color: #b6c4ca; font-size: 12px; line-height: 1.6; }
+.diagnostic-list { display: grid; gap: 9px; margin: 13px 0 0; padding: 0; list-style: none; }
+.diagnostic-list li { display: grid; gap: 5px; padding: 12px; border: 1px solid rgba(129,145,154,.16); border-radius: 9px; background: rgba(11,17,23,.35); }
+.diagnostic-list strong { color: var(--mint); font-size: 12px; font-weight: 650; }
+.diagnostic-list span { color: #aab8be; font-size: 11px; line-height: 1.5; }
 .warning-count { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; background: rgba(242,190,104,.16); color: var(--amber); font-size: 12px; font-weight: 750; }
 .alert-list { display: grid; gap: 9px; margin: 16px 0 0; padding: 0; list-style: none; }
 .alert-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid rgba(242,190,104,.18); border-radius: 9px; background: rgba(11,17,23,.45); }

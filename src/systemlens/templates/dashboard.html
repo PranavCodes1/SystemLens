@@ -39,6 +39,15 @@
       <p class="alert-footnote">Warnings appear after three consecutive samples above a threshold. They clear when readings return below it and are not saved.</p>
     </section>
 
+    <section class="panel diagnostics-panel" aria-live="polite">
+      <div class="panel-heading compact-heading">
+        <div><p class="eyebrow">LOCAL ANALYSIS</p><h2>What changed?</h2></div>
+        <span class="small-note">5 min vs previous 25 min</span>
+      </div>
+      <p id="diagnostic-summary" class="diagnostic-summary">Reading local history…</p>
+      <ul id="diagnostic-findings" class="diagnostic-list"></ul>
+    </section>
+
     <section class="metric-grid" aria-label="Current system metrics">
       <article class="metric-card accent-mint">
         <div class="card-heading"><span class="metric-icon">◌</span><span class="label">PROCESSOR</span></div>
