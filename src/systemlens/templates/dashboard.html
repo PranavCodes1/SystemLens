@@ -94,6 +94,18 @@
         <p id="chart-empty" class="empty-state">History builds as SystemLens collects local samples.</p>
       </div>
       <div class="chart-foot"><span id="sample-count">No saved samples yet</span><span>Older than 7 days is pruned automatically</span></div>
+      <form id="marker-form" class="marker-form">
+        <label for="marker-note">Mark something that changed</label>
+        <div class="marker-input-row">
+          <input id="marker-note" name="note" type="text" maxlength="160" autocomplete="off" required placeholder="e.g. Started a large build">
+          <button type="submit">Add marker</button>
+        </div>
+        <span id="marker-status" class="marker-hint" role="status">Your note stays in local history for up to 7 days.</span>
+      </form>
+      <div class="marker-timeline">
+        <p class="label">RECENT MARKERS</p>
+        <ul id="marker-list"><li class="muted-cell">No markers yet.</li></ul>
+      </div>
     </section>
 
     <section class="lower-grid">

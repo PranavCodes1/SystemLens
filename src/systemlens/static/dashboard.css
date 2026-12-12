@@ -77,6 +77,20 @@ select { padding: 8px 27px 8px 10px; border: 1px solid #31424d; border-radius: 8
 #history-chart { display: block; width: 100%; height: 100%; }
 .empty-state { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 12px; text-align: center; pointer-events: none; }
 .chart-foot { display: flex; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid rgba(129,145,154,.12); color: var(--muted); font-size: 10px; }
+.marker-form { display: grid; gap: 8px; margin-top: 20px; padding: 16px; border: 1px solid rgba(129,145,154,.16); border-radius: 11px; background: rgba(11,17,23,.32); }
+.marker-form label { color: #dce5e7; font-size: 12px; font-weight: 600; }
+.marker-input-row { display: flex; gap: 8px; }
+.marker-input-row input { min-width: 0; flex: 1; padding: 10px 12px; border: 1px solid #31424d; border-radius: 8px; outline: none; background: #0d151c; color: var(--text); font: inherit; font-size: 12px; }
+.marker-input-row input:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgba(104,226,187,.12); }
+.marker-input-row button { padding: 0 14px; border: 1px solid #34725d; border-radius: 8px; background: #17372d; color: #b8f0dc; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.marker-input-row button:hover { background: #204938; }
+.marker-hint { color: var(--muted); font-size: 10px; }
+.marker-timeline { margin-top: 18px; }
+.marker-timeline > .label { margin-bottom: 8px; }
+#marker-list { display: grid; gap: 7px; max-height: 180px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+#marker-list li:not(.muted-cell) { display: grid; grid-template-columns: minmax(130px, auto) 1fr; gap: 12px; padding: 9px 10px; border-left: 2px solid #426c5e; background: rgba(11,17,23,.26); }
+#marker-list time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+#marker-list li span { color: #d4dfe2; font-size: 11px; overflow-wrap: anywhere; }
 .lower-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 15px; margin-top: 15px; }
 .compact-heading { align-items: start; }
 .small-note { color: var(--muted); font-size: 10px; }

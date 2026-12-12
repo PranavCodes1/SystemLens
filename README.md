@@ -51,6 +51,8 @@ systemlens dashboard
 
 Open `http://127.0.0.1:8765` on this computer. Press `Ctrl+C` in the terminal to stop it. The dashboard reads the same local history database and refreshes live metrics from the local collector.
 
+Use **Mark something that changed** in the dashboard to add a short timeline note, such as when you started a build or connected to a service. Notes are typed by you, stay on this device, and expire after seven days.
+
 SystemLens also shows temporary diagnostic warnings after three consecutive samples exceed a default threshold: CPU 85%, memory 90%, swap 80%, or root disk 90%. Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database. The diagnostics view compares recent aggregate metrics with the local baseline and reports the measurements behind each observation; it does not claim that correlation proves a cause. Diagnostic findings are computed when requested and are not saved.
 
 Press `Ctrl+C` to stop the live view.
@@ -71,6 +73,6 @@ pyproject.toml        Project and dependency configuration
 
 ## Privacy and data handling
 
-SystemLens collects metrics locally and displays them in the terminal. The monitor stores aggregate CPU, memory, swap, disk capacity and I/O, and network throughput samples in a SQLite database at `~/.local/share/systemlens/history.sqlite3`. The database and containing directory are restricted to the current user. Samples older than seven days are pruned when the monitor records data (on its first sample and about every 100 samples). Process names and process identifiers are displayed live but are not saved in history.
+SystemLens collects metrics locally and displays them in the terminal. The monitor stores aggregate CPU, memory, swap, disk capacity and I/O, and network throughput samples in a SQLite database at `~/.local/share/systemlens/history.sqlite3`. The dashboard can also store short, user-authored timeline notes in the same database. The database and containing directory are restricted to the current user. Samples and notes older than seven days are pruned. Process names and process identifiers are displayed live but are not saved in history, and command arguments are not collected for timeline notes.
 
 The application does not send monitoring data to external services, inspect network packet contents, or upload readings to GitHub. The dashboard is served only on `127.0.0.1`, so other computers on the network cannot connect to it. It uses bundled HTML, CSS, and JavaScript with no remote assets or APIs. The history database is outside the Git repository, so it is not included when project source is committed or pushed. Installing dependencies contacts the Python package index, but monitoring data is not sent there.

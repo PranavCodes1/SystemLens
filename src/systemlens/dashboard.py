@@ -108,13 +108,34 @@ def create_app(monitor: DashboardMonitor) -> Flask:
         with HistoryStore() as history:
             summary = history.summary(hours)
             samples = history.recent_samples(hours=hours, limit=1440)
+            markers = history.recent_markers(hours=hours)
         return jsonify(
             {
                 "hours": hours,
                 "summary": asdict(summary) if summary else None,
                 "samples": samples,
+                "markers": markers,
             }
         )
+
+    @app.post("/api/markers")
+    def create_timeline_marker() -> Any:
+        origin = request.headers.get("Origin", "").rstrip("/")
+        expected_origin = request.host_url.rstrip("/")
+        if origin != expected_origin:
+            abort(403, description="markers can only be added from this dashboard")
+        if not request.is_json:
+            abort(415, description="send a JSON marker note")
+        payload = request.get_json(silent=True)
+        note = payload.get("note") if isinstance(payload, dict) else None
+        if not isinstance(note, str):
+            abort(400, description="note must be text")
+        try:
+            with HistoryStore() as history:
+                marker = history.add_marker(note)
+        except ValueError as error:
+            abort(400, description=str(error))
+        return jsonify(marker), 201
 
     @app.get("/api/diagnostics")
     def recent_diagnostics() -> Any:

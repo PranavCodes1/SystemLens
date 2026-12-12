@@ -61,6 +61,20 @@ class HistoryStore:
             "CREATE INDEX IF NOT EXISTS idx_metric_samples_captured_at "
             "ON metric_samples(captured_at)"
         )
+        self._connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS timeline_markers (
+                id INTEGER PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                note TEXT NOT NULL
+            )
+            """
+        )
+        self._connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_timeline_markers_created_at "
+            "ON timeline_markers(created_at)"
+        )
+        self._remove_expired_samples()
         self._connection.commit()
         os.chmod(self.path, 0o600)
         self._writes_since_cleanup = 0
@@ -189,12 +203,55 @@ class HistoryStore:
             for row in rows
         ]
 
+    def add_marker(self, note: str) -> dict[str, str]:
+        """Save a short user-authored timeline note on this device."""
+        if not isinstance(note, str):
+            raise ValueError("note must be text")
+        normalized = " ".join(note.split())
+        if not normalized:
+            raise ValueError("note cannot be empty")
+        if len(normalized) > 160:
+            raise ValueError("note must be 160 characters or fewer")
+        created_at = datetime.now(timezone.utc).isoformat()
+        self._connection.execute(
+            "INSERT INTO timeline_markers(created_at, note) VALUES (?, ?)",
+            (created_at, normalized),
+        )
+        self._remove_expired_samples()
+        self._connection.commit()
+        os.chmod(self.path, 0o600)
+        return {"created_at": created_at, "note": normalized}
+
+    def recent_markers(self, hours: float = 24, limit: int = 100) -> list[dict[str, str]]:
+        """Return recent user-authored timeline notes in chronological order."""
+        if hours <= 0:
+            raise ValueError("hours must be greater than zero")
+        if limit < 1:
+            raise ValueError("limit must be at least 1")
+        cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        rows = self._connection.execute(
+            """
+            SELECT created_at, note
+            FROM timeline_markers
+            WHERE created_at >= ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (cutoff, min(limit, 500)),
+        ).fetchall()
+        rows.reverse()
+        return [{"created_at": row[0], "note": row[1]} for row in rows]
+
     def _remove_expired_samples(self) -> None:
         cutoff = (
             datetime.now(timezone.utc) - timedelta(days=self.retention_days)
         ).isoformat()
         self._connection.execute(
             "DELETE FROM metric_samples WHERE captured_at < ?",
+            (cutoff,),
+        )
+        self._connection.execute(
+            "DELETE FROM timeline_markers WHERE created_at < ?",
             (cutoff,),
         )
 

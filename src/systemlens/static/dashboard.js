@@ -90,6 +90,28 @@ function renderDiagnostics(report) {
   }
 }
 
+function renderMarkers(markers) {
+  const list = byId("marker-list");
+  list.replaceChildren();
+  if (!markers || markers.length === 0) {
+    const item = document.createElement("li");
+    item.className = "muted-cell";
+    item.textContent = "No markers yet.";
+    list.appendChild(item);
+    return;
+  }
+  for (const marker of markers) {
+    const item = document.createElement("li");
+    const time = document.createElement("time");
+    const note = document.createElement("span");
+    time.dateTime = marker.created_at;
+    time.textContent = new Date(marker.created_at).toLocaleString();
+    note.textContent = marker.note;
+    item.append(time, note);
+    list.appendChild(item);
+  }
+}
+
 function drawHistory(samples) {
   latestHistory = samples || [];
   const bounds = chartCanvas.getBoundingClientRect();
@@ -165,6 +187,7 @@ async function refreshHistory() {
   const hours = byId("history-window").value;
   const history = await getJson(`/api/history?hours=${encodeURIComponent(hours)}`);
   drawHistory(history.samples);
+  renderMarkers(history.markers);
 }
 
 async function refreshDiagnostics() {
@@ -181,6 +204,28 @@ async function refreshDashboard() {
 }
 
 byId("history-window").addEventListener("change", refreshHistory);
+byId("marker-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = byId("marker-note");
+  const status = byId("marker-status");
+  const note = input.value.trim();
+  if (!note) return;
+  status.textContent = "Saving to local history…";
+  try {
+    const response = await fetch("/api/markers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ note }),
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error(`Could not save marker (${response.status})`);
+    input.value = "";
+    status.textContent = "Saved on this device for up to 7 days.";
+    await refreshHistory();
+  } catch (error) {
+    status.textContent = `${error.message}. The note was not confirmed as saved.`;
+  }
+});
 window.addEventListener("resize", () => drawHistory(latestHistory));
 refreshDashboard();
 window.setInterval(refreshCurrent, 2000);
