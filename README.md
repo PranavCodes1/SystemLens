@@ -43,6 +43,33 @@ Compare the latest five minutes with the preceding 25 minutes of local history:
 systemlens diagnose
 ```
 
+Print machine-readable JSON (works with `--once`, `history`, and `diagnose`):
+
+```bash
+systemlens --once --json
+systemlens history --hours 6 --json
+systemlens diagnose --json
+```
+
+Use a custom local database path (by default `$XDG_DATA_HOME/systemlens/history.sqlite3` or `~/.local/share/systemlens/history.sqlite3`):
+
+```bash
+systemlens history --db /path/to/history.sqlite3
+```
+
+Run the collector quietly in the background (for example under `systemd --user`):
+
+```bash
+systemlens monitor --interval 10
+```
+
+A starter unit file is provided at `deploy/systemlens.service`. Copy it to `~/.config/systemd/user/systemlens.service`, adjust `ExecStart` to your `systemlens` path, and run:
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now systemlens.service
+```
+
 Start the local dashboard:
 
 ```bash
@@ -51,23 +78,37 @@ systemlens dashboard
 
 Open `http://127.0.0.1:8765` on this computer. Press `Ctrl+C` in the terminal to stop it. The dashboard reads the same local history database and refreshes live metrics from the local collector.
 
-Use **Mark something that changed** in the dashboard to add a short timeline note, such as when you started a build or connected to a service. Notes are typed by you, stay on this device, and expire after seven days.
+Use **Mark something that changed** in the dashboard to add a short timeline note, such as when you started a build or connected to a service. Notes are typed by you, stay on this device, can be removed anytime from the dashboard, and expire after seven days.
 
-SystemLens also shows temporary diagnostic warnings after three consecutive samples exceed a default threshold: CPU 85%, memory 90%, swap 80%, or root disk 90%. Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database. The diagnostics view compares recent aggregate metrics with the local baseline and reports the measurements behind each observation; it does not claim that correlation proves a cause. Diagnostic findings are computed when requested and are not saved.
+SystemLens also shows temporary diagnostic warnings after repeated consecutive samples exceed a threshold (defaults: 3 samples, CPU 85%, memory 90%, swap 80%, root disk 90%). To override them, copy `config.toml.example` to `~/.config/systemlens/config.toml` (or pass `--config /path/to/config.toml`). Warnings appear in the live terminal view and dashboard, clear when readings fall below the limit, and are not saved in the history database. The diagnostics view compares recent aggregate metrics with the local baseline and reports the measurements behind each observation; it does not claim that correlation proves a cause. Diagnostic findings are computed when requested and are not saved.
 
 Press `Ctrl+C` to stop the live view.
+
+## Testing
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+If you install development dependencies (`python -m pip install -e ".[dev]"`), you can also run `pytest`.
 
 ## Project layout
 
 ```text
 src/systemlens/
 ├── collectors/       One collector per system metric
+├── diagnostics/      Alert engine and local trend analyzer
 ├── storage/          Local SQLite history store
 ├── templates/        Dashboard HTML
 ├── static/           Dashboard CSS and JavaScript
+├── config.py         Optional TOML alert configuration loader
 ├── dashboard.py      Loopback-only Flask dashboard
 ├── cli.py            Terminal display and command-line options
 └── __init__.py       Package metadata
+deploy/
+└── systemlens.service  Optional systemd --user service template
+tests/                Unit and API tests
+config.toml.example   Example local alert configuration
 pyproject.toml        Project and dependency configuration
 ```
 
