@@ -1,0 +1,16 @@
+[Unit]
+Description=SystemLens local background metric collector
+After=default.target
+
+[Service]
+Type=simple
+# Replace with the absolute path to your installed `systemlens` binary,
+# e.g. %h/SystemLens/.venv/bin/systemlens
+ExecStart=%h/.local/bin/systemlens monitor --interval 10
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=default.target

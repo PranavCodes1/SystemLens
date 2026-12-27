@@ -1,10 +1,15 @@
 """Command-line interface for SystemLens."""
 
 import argparse
+from dataclasses import asdict
+import json
+import signal
 import sys
+import threading
 import time
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
+from systemlens.config import load_alert_config
 from systemlens.diagnostics import (
     Alert,
     AlertEngine,
@@ -41,12 +46,16 @@ def _render(snapshot: SystemSnapshot, alerts: list[Alert] | None = None) -> str:
     disk = snapshot.disk
     network = snapshot.network
 
+    cpu_detail = f"{cpu.logical_cores} logical cores"
+    if cpu.frequency_mhz:
+        cpu_detail += f", {cpu.frequency_mhz:.0f} MHz"
+
     lines = [
         f"SystemLens — {snapshot.hostname}",
         f"{snapshot.operating_system} | Uptime: {_format_duration(snapshot.uptime_seconds)}",
         "",
         "SYSTEM",
-        f"  CPU       {cpu.usage_percent:5.1f}%  ({cpu.logical_cores} logical cores)",
+        f"  CPU       {cpu.usage_percent:5.1f}%  ({cpu_detail})",
         f"  Memory    {memory.usage_percent:5.1f}%  "
         f"{_format_bytes(memory.used_bytes)} / {_format_bytes(memory.total_bytes)} "
         f"(available {_format_bytes(memory.available_bytes)})",
@@ -132,6 +141,21 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         action="store_true",
         help="print and save one snapshot, then exit",
     )
+    parser.add_argument(
+        "--db",
+        default=None,
+        help="path to the local SQLite history database",
+    )
+    parser.add_argument(
+        "--config",
+        default=None,
+        help="path to the local TOML config file",
+    )
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="emit JSON output (with --once, history, or diagnose)",
+    )
     subparsers = parser.add_subparsers(dest="command")
     history_parser = subparsers.add_parser(
         "history",
@@ -143,9 +167,46 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=24.0,
         help="look back this many hours (default: 24)",
     )
-    subparsers.add_parser(
+    history_parser.add_argument(
+        "--db",
+        default=argparse.SUPPRESS,
+        help="path to the local SQLite history database",
+    )
+    history_parser.add_argument(
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="emit JSON output",
+    )
+    diagnose_parser = subparsers.add_parser(
         "diagnose",
         help="compare recent trends with the local baseline",
+    )
+    diagnose_parser.add_argument(
+        "--db",
+        default=argparse.SUPPRESS,
+        help="path to the local SQLite history database",
+    )
+    diagnose_parser.add_argument(
+        "--json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="emit JSON output",
+    )
+    monitor_parser = subparsers.add_parser(
+        "monitor",
+        help="record local metrics quietly without terminal redraws",
+    )
+    monitor_parser.add_argument(
+        "--interval",
+        type=float,
+        default=argparse.SUPPRESS,
+        help="seconds between samples (default: 2)",
+    )
+    monitor_parser.add_argument(
+        "--db",
+        default=argparse.SUPPRESS,
+        help="path to the local SQLite history database",
     )
     dashboard_parser = subparsers.add_parser(
         "dashboard",
@@ -157,6 +218,16 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=8765,
         help="local port for the dashboard (default: 8765)",
     )
+    dashboard_parser.add_argument(
+        "--db",
+        default=argparse.SUPPRESS,
+        help="path to the local SQLite history database",
+    )
+    dashboard_parser.add_argument(
+        "--config",
+        default=argparse.SUPPRESS,
+        help="path to the local TOML config file",
+    )
     args = parser.parse_args(argv)
     if args.interval <= 0:
         parser.error("--interval must be greater than zero")
@@ -164,7 +235,33 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--hours must be greater than zero")
     if args.command == "dashboard" and not 1024 <= args.port <= 65535:
         parser.error("--port must be between 1024 and 65535")
+    if args.json and args.command is None and not args.once:
+        parser.error("--json can only be used with --once, history, or diagnose")
+    if args.json and args.command in ("dashboard", "monitor"):
+        parser.error(f"--json cannot be used with {args.command}")
     return args
+
+
+def _run_headless_monitor(interval: float, db_path: str | None) -> None:
+    """Collect and save metrics without ANSI terminal output."""
+    stop_event = threading.Event()
+
+    def _handle_stop(signum: int, frame: object) -> None:
+        stop_event.set()
+
+    previous_sigterm = signal.signal(signal.SIGTERM, _handle_stop)
+    collector = SystemCollector()
+    wait_seconds = min(interval, 0.25)
+    try:
+        with HistoryStore(path=db_path) as history:
+            while not stop_event.wait(wait_seconds):
+                wait_seconds = interval
+                snapshot = collector.collect()
+                history.record(snapshot)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        signal.signal(signal.SIGTERM, previous_sigterm)
 
 
 def main() -> None:
@@ -173,21 +270,50 @@ def main() -> None:
     if args.command == "dashboard":
         from systemlens.dashboard import run_dashboard
 
-        run_dashboard(port=args.port, interval=args.interval)
+        run_dashboard(
+            port=args.port,
+            interval=args.interval,
+            db_path=args.db,
+            config_path=args.config,
+        )
+        return
+    if args.command == "monitor":
+        _run_headless_monitor(interval=args.interval, db_path=args.db)
         return
     if args.command == "history":
-        with HistoryStore() as history:
-            print(_render_history(history.summary(args.hours), args.hours))
+        with HistoryStore(path=args.db) as history:
+            summary = history.summary(args.hours)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "hours": args.hours,
+                        "summary": asdict(summary) if summary else None,
+                    },
+                    indent=2,
+                )
+            )
+            return
+        print(_render_history(summary, args.hours))
         return
     if args.command == "diagnose":
-        with HistoryStore() as history:
+        with HistoryStore(path=args.db) as history:
             samples = history.recent_samples(hours=1, limit=60)
-        print(_render_diagnostics(analyze_samples(samples)))
+        report = analyze_samples(samples)
+        if args.json:
+            print(json.dumps(asdict(report), indent=2))
+            return
+        print(_render_diagnostics(report))
         return
 
-    with HistoryStore() as history:
+    alert_config = load_alert_config(args.config)
+    with HistoryStore(path=args.db) as history:
         collector = SystemCollector()
-        diagnostics = AlertEngine(interval=args.interval)
+        diagnostics = AlertEngine(
+            interval=args.interval,
+            thresholds=alert_config.thresholds,
+            required_samples=alert_config.required_samples,
+        )
         try:
             while True:
                 if not args.once:
@@ -195,6 +321,17 @@ def main() -> None:
                 snapshot = collector.collect()
                 history.record(snapshot)
                 alerts = diagnostics.evaluate(snapshot)
+                if args.once and args.json:
+                    print(
+                        json.dumps(
+                            {
+                                **asdict(snapshot),
+                                "alerts": [asdict(alert) for alert in alerts],
+                            },
+                            indent=2,
+                        )
+                    )
+                    break
                 if sys.stdout.isatty() and not args.once:
                     print("\033[2J\033[H", end="")
                 print(_render(snapshot, alerts), flush=True)

@@ -2,12 +2,14 @@
 
 from dataclasses import asdict
 import math
+from pathlib import Path
 import threading
 from typing import Any
 
 from flask import Flask, abort, jsonify, render_template, request
 
 from systemlens.collectors import SystemCollector, SystemSnapshot
+from systemlens.config import AlertConfig, load_alert_config
 from systemlens.diagnostics import Alert, AlertEngine, analyze_samples
 from systemlens.storage import HistoryStore
 
@@ -15,8 +17,15 @@ from systemlens.storage import HistoryStore
 class DashboardMonitor:
     """Collect metrics in the background and save them to local history."""
 
-    def __init__(self, interval: float = 2.0) -> None:
+    def __init__(
+        self,
+        interval: float = 2.0,
+        db_path: str | Path | None = None,
+        alert_config: AlertConfig | None = None,
+    ) -> None:
         self.interval = interval
+        self.db_path = Path(db_path).expanduser() if db_path is not None else None
+        self.alert_config = alert_config or AlertConfig()
         self._stop_event = threading.Event()
         self._lock = threading.Lock()
         self._latest: SystemSnapshot | None = None
@@ -43,9 +52,15 @@ class DashboardMonitor:
 
     def _collect_loop(self) -> None:
         collector = SystemCollector()
-        diagnostics = AlertEngine(interval=self.interval)
-        with HistoryStore() as history:
-            while not self._stop_event.wait(self.interval):
+        diagnostics = AlertEngine(
+            interval=self.interval,
+            thresholds=self.alert_config.thresholds,
+            required_samples=self.alert_config.required_samples,
+        )
+        wait_seconds = min(self.interval, 0.25)
+        with HistoryStore(path=self.db_path) as history:
+            while not self._stop_event.wait(wait_seconds):
+                wait_seconds = self.interval
                 snapshot = collector.collect()
                 history.record(snapshot)
                 alerts = diagnostics.evaluate(snapshot)
@@ -54,11 +69,17 @@ class DashboardMonitor:
                     self._alerts = alerts
 
 
-def create_app(monitor: DashboardMonitor) -> Flask:
+def create_app(
+    monitor: DashboardMonitor,
+    db_path: str | Path | None = None,
+) -> Flask:
     """Create the local dashboard web application."""
     app = Flask(__name__, template_folder="templates", static_folder="static")
     app.config["DEBUG"] = False
     app.config["TRUSTED_HOSTS"] = ["127.0.0.1", "localhost"]
+    resolved_db_path = (
+        Path(db_path).expanduser() if db_path is not None else monitor.db_path
+    )
 
     @app.after_request
     def set_private_response_headers(response: Any) -> Any:
@@ -105,7 +126,7 @@ def create_app(monitor: DashboardMonitor) -> Flask:
         if not math.isfinite(hours) or not 0 < hours <= 168:
             abort(400, description="hours must be greater than 0 and at most 168")
 
-        with HistoryStore() as history:
+        with HistoryStore(path=resolved_db_path) as history:
             summary = history.summary(hours)
             samples = history.recent_samples(hours=hours, limit=1440)
             markers = history.recent_markers(hours=hours)
@@ -131,26 +152,50 @@ def create_app(monitor: DashboardMonitor) -> Flask:
         if not isinstance(note, str):
             abort(400, description="note must be text")
         try:
-            with HistoryStore() as history:
+            with HistoryStore(path=resolved_db_path) as history:
                 marker = history.add_marker(note)
         except ValueError as error:
             abort(400, description=str(error))
         return jsonify(marker), 201
 
+    @app.delete("/api/markers/<int:marker_id>")
+    def delete_timeline_marker(marker_id: int) -> Any:
+        origin = request.headers.get("Origin", "").rstrip("/")
+        expected_origin = request.host_url.rstrip("/")
+        if origin != expected_origin:
+            abort(403, description="markers can only be removed from this dashboard")
+        if marker_id < 1:
+            abort(400, description="marker id must be positive")
+        with HistoryStore(path=resolved_db_path) as history:
+            deleted = history.delete_marker(marker_id)
+        if not deleted:
+            abort(404, description="marker not found")
+        return jsonify({"deleted": True, "id": marker_id}), 200
+
     @app.get("/api/diagnostics")
     def recent_diagnostics() -> Any:
-        with HistoryStore() as history:
+        with HistoryStore(path=resolved_db_path) as history:
             samples = history.recent_samples(hours=1, limit=60)
         return jsonify(asdict(analyze_samples(samples)))
 
     return app
 
 
-def run_dashboard(port: int = 8765, interval: float = 2.0) -> None:
+def run_dashboard(
+    port: int = 8765,
+    interval: float = 2.0,
+    db_path: str | Path | None = None,
+    config_path: str | Path | None = None,
+) -> None:
     """Run the dashboard on loopback only, with debug and reloader disabled."""
-    monitor = DashboardMonitor(interval=interval)
+    alert_config = load_alert_config(config_path)
+    monitor = DashboardMonitor(
+        interval=interval,
+        db_path=db_path,
+        alert_config=alert_config,
+    )
     monitor.start()
-    app = create_app(monitor)
+    app = create_app(monitor, db_path=db_path)
     print(
         f"SystemLens dashboard is local to this device: http://127.0.0.1:{port}"
     )

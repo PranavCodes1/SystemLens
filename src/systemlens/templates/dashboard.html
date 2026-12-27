@@ -36,7 +36,7 @@
         <span class="warning-count" id="warning-count">0</span>
       </div>
       <ul id="alert-list" class="alert-list"></ul>
-      <p class="alert-footnote">Warnings appear after three consecutive samples above a threshold. They clear when readings return below it and are not saved.</p>
+      <p class="alert-footnote">Warnings appear after repeated consecutive samples above a configured threshold. They clear when readings return below it and are not saved.</p>
     </section>
 
     <section class="panel diagnostics-panel" aria-live="polite">
@@ -87,10 +87,13 @@
       <div class="chart-legend">
         <span><i class="legend-dot mint"></i>CPU</span>
         <span><i class="legend-dot blue"></i>Memory</span>
+        <span><i class="legend-dot violet"></i>Swap</span>
         <span><i class="legend-dot amber"></i>Disk</span>
+        <span><i class="legend-line marker"></i>Markers</span>
       </div>
       <div class="chart-wrap">
-        <canvas id="history-chart" aria-label="CPU, memory, and disk usage over time"></canvas>
+        <canvas id="history-chart" aria-label="CPU, memory, swap, and disk usage over time"></canvas>
+        <div id="chart-tooltip" class="chart-tooltip" hidden></div>
         <p id="chart-empty" class="empty-state">History builds as SystemLens collects local samples.</p>
       </div>
       <div class="chart-foot"><span id="sample-count">No saved samples yet</span><span>Older than 7 days is pruned automatically</span></div>

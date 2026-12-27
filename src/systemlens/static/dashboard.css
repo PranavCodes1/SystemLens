@@ -8,6 +8,7 @@
   --muted: #81919a;
   --mint: #68e2bb;
   --blue: #86aaff;
+  --violet: #c49cff;
   --amber: #f2be68;
 }
 
@@ -67,14 +68,20 @@ h1 { margin: 0; font-size: clamp(27px, 4vw, 39px); font-weight: 620; letter-spac
 .panel-heading h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.35px; }
 .range-select { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
 select { padding: 8px 27px 8px 10px; border: 1px solid #31424d; border-radius: 8px; background: #121e27; color: var(--text); font: inherit; }
-.chart-legend { display: flex; gap: 17px; margin-top: 20px; color: #a8b5bb; font-size: 11px; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: 17px; margin-top: 20px; color: #a8b5bb; font-size: 11px; }
 .chart-legend span { display: flex; align-items: center; gap: 7px; }
 .legend-dot { width: 7px; height: 7px; border-radius: 50%; }
 .legend-dot.mint { background: var(--mint); }
 .legend-dot.blue { background: var(--blue); }
+.legend-dot.violet { background: var(--violet); }
 .legend-dot.amber { background: var(--amber); }
+.legend-line.marker { display: inline-block; width: 12px; height: 0; border-top: 2px dashed rgba(104,226,187,.72); }
 .chart-wrap { position: relative; height: 245px; margin-top: 12px; }
-#history-chart { display: block; width: 100%; height: 100%; }
+#history-chart { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.chart-tooltip { position: absolute; z-index: 5; top: 8px; left: 0; max-width: 240px; padding: 9px 11px; border: 1px solid #31424d; border-radius: 9px; background: rgba(11,17,23,.94); box-shadow: 0 10px 24px rgba(0,0,0,.35); color: var(--text); font-size: 11px; line-height: 1.5; pointer-events: none; font-variant-numeric: tabular-nums; }
+.chart-tooltip strong { display: block; margin-bottom: 3px; color: #dce5e7; font-size: 10px; font-weight: 650; }
+.chart-tooltip-row { display: flex; justify-content: space-between; gap: 14px; color: #b7c4ca; }
+.chart-tooltip-marker { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(129,145,154,.18); color: #a7e8d0; overflow-wrap: anywhere; }
 .empty-state { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); font-size: 12px; text-align: center; pointer-events: none; }
 .chart-foot { display: flex; justify-content: space-between; gap: 12px; padding-top: 11px; border-top: 1px solid rgba(129,145,154,.12); color: var(--muted); font-size: 10px; }
 .marker-form { display: grid; gap: 8px; margin-top: 20px; padding: 16px; border: 1px solid rgba(129,145,154,.16); border-radius: 11px; background: rgba(11,17,23,.32); }
@@ -88,9 +95,11 @@ select { padding: 8px 27px 8px 10px; border: 1px solid #31424d; border-radius: 8
 .marker-timeline { margin-top: 18px; }
 .marker-timeline > .label { margin-bottom: 8px; }
 #marker-list { display: grid; gap: 7px; max-height: 180px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
-#marker-list li:not(.muted-cell) { display: grid; grid-template-columns: minmax(130px, auto) 1fr; gap: 12px; padding: 9px 10px; border-left: 2px solid #426c5e; background: rgba(11,17,23,.26); }
+#marker-list li:not(.muted-cell) { display: grid; grid-template-columns: minmax(130px, auto) 1fr auto; align-items: center; gap: 12px; padding: 9px 10px; border-left: 2px solid #426c5e; background: rgba(11,17,23,.26); }
 #marker-list time { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 #marker-list li span { color: #d4dfe2; font-size: 11px; overflow-wrap: anywhere; }
+.marker-delete { padding: 3px 8px; border: 1px solid rgba(129,145,154,.24); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: 10px; cursor: pointer; }
+.marker-delete:hover { border-color: #705137; background: rgba(242,190,104,.1); color: #f3d6a8; }
 .lower-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 15px; margin-top: 15px; }
 .compact-heading { align-items: start; }
 .small-note { color: var(--muted); font-size: 10px; }
