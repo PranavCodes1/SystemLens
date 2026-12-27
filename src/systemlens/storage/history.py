@@ -12,6 +12,16 @@ from systemlens.collectors.system import SystemSnapshot
 DEFAULT_RETENTION_DAYS = 7
 
 
+def default_db_path() -> Path:
+    """Return the default SQLite path, respecting XDG_DATA_HOME."""
+    xdg_data_home = os.environ.get("XDG_DATA_HOME", "").strip()
+    if xdg_data_home:
+        base_dir = Path(xdg_data_home).expanduser()
+        if base_dir.is_absolute():
+            return base_dir / "systemlens" / "history.sqlite3"
+    return Path.home() / ".local" / "share" / "systemlens" / "history.sqlite3"
+
+
 @dataclass(frozen=True)
 class HistorySummary:
     """Aggregate metrics for a time window."""
@@ -30,13 +40,20 @@ class HistorySummary:
 class HistoryStore:
     """Store snapshots in a user-only SQLite database on this device."""
 
-    def __init__(self, retention_days: int = DEFAULT_RETENTION_DAYS) -> None:
+    def __init__(
+        self,
+        retention_days: int = DEFAULT_RETENTION_DAYS,
+        path: str | Path | None = None,
+    ) -> None:
         if retention_days < 1:
             raise ValueError("retention_days must be at least 1")
         self.retention_days = retention_days
-        self.path = Path.home() / ".local" / "share" / "systemlens" / "history.sqlite3"
+        self._uses_default_path = path is None
+        self.path = default_db_path() if path is None else Path(path).expanduser()
         self._prepare_private_path()
-        self._connection = sqlite3.connect(self.path)
+        self._connection = sqlite3.connect(self.path, timeout=5.0)
+        self._connection.execute("PRAGMA busy_timeout = 5000")
+        self._connection.execute("PRAGMA journal_mode = WAL")
         self._connection.execute(
             """
             CREATE TABLE IF NOT EXISTS metric_samples (
@@ -76,13 +93,16 @@ class HistoryStore:
         )
         self._remove_expired_samples()
         self._connection.commit()
-        os.chmod(self.path, 0o600)
+        self._restrict_file_permissions()
         self._writes_since_cleanup = 0
 
     def _prepare_private_path(self) -> None:
         """Create a private data directory and database file."""
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        os.chmod(self.path.parent, 0o700)
+        parent = self.path.parent
+        parent_existed = parent.exists()
+        parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self._uses_default_path or not parent_existed:
+            os.chmod(parent, 0o700)
         try:
             descriptor = os.open(
                 self.path,
@@ -93,6 +113,18 @@ class HistoryStore:
             os.chmod(self.path, 0o600)
         else:
             os.close(descriptor)
+
+    def _restrict_file_permissions(self) -> None:
+        """Ensure the database file and WAL sidecars are readable only by the user."""
+        for candidate in (
+            self.path,
+            Path(f"{self.path}-wal"),
+            Path(f"{self.path}-shm"),
+        ):
+            try:
+                os.chmod(candidate, 0o600)
+            except FileNotFoundError:
+                continue
 
     def record(self, snapshot: SystemSnapshot) -> None:
         """Save aggregate metrics; process names and identifiers are omitted."""
@@ -131,7 +163,6 @@ class HistoryStore:
             self._remove_expired_samples()
             self._writes_since_cleanup = 0
         self._connection.commit()
-        os.chmod(self.path, 0o600)
 
     def summary(self, hours: float = 24) -> HistorySummary | None:
         """Summarize samples from the requested number of recent hours."""
@@ -175,7 +206,8 @@ class HistoryStore:
         rows = self._connection.execute(
             """
             SELECT strftime('%Y-%m-%dT%H:%M:00Z', captured_at) AS minute,
-                   AVG(cpu_percent), AVG(memory_percent), AVG(disk_percent),
+                   AVG(cpu_percent), AVG(memory_percent), AVG(swap_percent),
+                   AVG(disk_percent),
                    AVG(disk_read_bytes_per_second),
                    AVG(disk_write_bytes_per_second),
                    AVG(network_received_bytes_per_second),
@@ -194,16 +226,17 @@ class HistoryStore:
                 "captured_at": row[0],
                 "cpu_percent": row[1],
                 "memory_percent": row[2],
-                "disk_percent": row[3],
-                "disk_read_bytes_per_second": row[4],
-                "disk_write_bytes_per_second": row[5],
-                "network_received_bytes_per_second": row[6],
-                "network_sent_bytes_per_second": row[7],
+                "swap_percent": row[3],
+                "disk_percent": row[4],
+                "disk_read_bytes_per_second": row[5],
+                "disk_write_bytes_per_second": row[6],
+                "network_received_bytes_per_second": row[7],
+                "network_sent_bytes_per_second": row[8],
             }
             for row in rows
         ]
 
-    def add_marker(self, note: str) -> dict[str, str]:
+    def add_marker(self, note: str) -> dict[str, int | str]:
         """Save a short user-authored timeline note on this device."""
         if not isinstance(note, str):
             raise ValueError("note must be text")
@@ -213,16 +246,29 @@ class HistoryStore:
         if len(normalized) > 160:
             raise ValueError("note must be 160 characters or fewer")
         created_at = datetime.now(timezone.utc).isoformat()
-        self._connection.execute(
+        cursor = self._connection.execute(
             "INSERT INTO timeline_markers(created_at, note) VALUES (?, ?)",
             (created_at, normalized),
         )
+        marker_id = int(cursor.lastrowid or 0)
         self._remove_expired_samples()
         self._connection.commit()
-        os.chmod(self.path, 0o600)
-        return {"created_at": created_at, "note": normalized}
+        return {"id": marker_id, "created_at": created_at, "note": normalized}
 
-    def recent_markers(self, hours: float = 24, limit: int = 100) -> list[dict[str, str]]:
+    def delete_marker(self, marker_id: int) -> bool:
+        """Delete a user-authored timeline note by ID; return True if removed."""
+        if isinstance(marker_id, bool) or not isinstance(marker_id, int) or marker_id < 1:
+            raise ValueError("marker_id must be a positive integer")
+        cursor = self._connection.execute(
+            "DELETE FROM timeline_markers WHERE id = ?",
+            (marker_id,),
+        )
+        self._connection.commit()
+        return cursor.rowcount > 0
+
+    def recent_markers(
+        self, hours: float = 24, limit: int = 100
+    ) -> list[dict[str, int | str]]:
         """Return recent user-authored timeline notes in chronological order."""
         if hours <= 0:
             raise ValueError("hours must be greater than zero")
@@ -231,7 +277,7 @@ class HistoryStore:
         cutoff = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
         rows = self._connection.execute(
             """
-            SELECT created_at, note
+            SELECT id, created_at, note
             FROM timeline_markers
             WHERE created_at >= ?
             ORDER BY created_at DESC
@@ -240,7 +286,7 @@ class HistoryStore:
             (cutoff, min(limit, 500)),
         ).fetchall()
         rows.reverse()
-        return [{"created_at": row[0], "note": row[1]} for row in rows]
+        return [{"id": row[0], "created_at": row[1], "note": row[2]} for row in rows]
 
     def _remove_expired_samples(self) -> None:
         cutoff = (

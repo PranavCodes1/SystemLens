@@ -27,14 +27,30 @@ class AlertEngine:
         "disk": ("Root disk nearly full", 90.0),
     }
 
-    def __init__(self, interval: float = 2.0) -> None:
+    def __init__(
+        self,
+        interval: float = 2.0,
+        thresholds: dict[str, float] | None = None,
+        required_samples: int = REQUIRED_SAMPLES,
+    ) -> None:
         if interval <= 0:
             raise ValueError("interval must be greater than zero")
+        if required_samples < 1:
+            raise ValueError("required_samples must be at least 1")
         self.interval = interval
-        self._streaks = {key: 0 for key in self.THRESHOLDS}
+        self.required_samples = required_samples
+        self.thresholds: dict[str, tuple[str, float]] = {}
+        for key, (title, default_limit) in self.THRESHOLDS.items():
+            limit = default_limit
+            if thresholds and key in thresholds:
+                limit = float(thresholds[key])
+                if not 0 < limit <= 100:
+                    raise ValueError(f"threshold for {key} must be between 0 and 100")
+            self.thresholds[key] = (title, limit)
+        self._streaks = {key: 0 for key in self.thresholds}
 
     def evaluate(self, snapshot: SystemSnapshot) -> list[Alert]:
-        """Return warnings for limits exceeded in three consecutive samples."""
+        """Return warnings for limits exceeded in consecutive samples."""
         values = {
             "cpu": snapshot.cpu.usage_percent,
             "memory": snapshot.memory.usage_percent,
@@ -42,14 +58,14 @@ class AlertEngine:
             "disk": snapshot.disk.usage_percent,
         }
         alerts: list[Alert] = []
-        for key, (title, threshold) in self.THRESHOLDS.items():
+        for key, (title, threshold) in self.thresholds.items():
             value = values[key]
             if value >= threshold:
                 self._streaks[key] += 1
             else:
                 self._streaks[key] = 0
 
-            if self._streaks[key] >= self.REQUIRED_SAMPLES:
+            if self._streaks[key] >= self.required_samples:
                 alerts.append(
                     Alert(
                         key=key,

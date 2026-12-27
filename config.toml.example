@@ -1,0 +1,10 @@
+# Optional local configuration for SystemLens.
+# Copy to ~/.config/systemlens/config.toml (or $XDG_CONFIG_HOME/systemlens/config.toml)
+# or pass explicitly with --config /path/to/config.toml.
+
+[alerts]
+required_samples = 3
+cpu_percent = 85
+memory_percent = 90
+swap_percent = 80
+disk_percent = 90
